@@ -72,3 +72,24 @@ fun formatQty(qty: Double): String {
     if (qty == qty.toLong().toDouble()) return qty.toLong().toString()
     return qty.toString().trimEnd('0').trimEnd('.')
 }
+
+/**
+ * Normalised name used as the catalog key: lower case, `ё` folded to `е`,
+ * runs of whitespace collapsed. Two devices typing the same product slightly
+ * differently («Молоко» / «молоко ») land on one catalog row instead of two.
+ */
+fun catalogNameKey(name: String): String = name
+    .trim()
+    .lowercase()
+    .replace('ё', 'е')
+    .replace(Regex("\\s+"), " ")
+
+/**
+ * Deterministic catalog id — `SECTION:nameKey`. Deriving the id from the name
+ * means the same product gets the same id everywhere, so Firestore documents
+ * merge instead of duplicating across devices.
+ */
+fun catalogId(section: Section, name: String): String =
+    // '/' in a product name would split the Firestore document path in two
+    // and make every write fail. '_' keeps the id readable and deterministic.
+    "${section.name}:${catalogNameKey(name).replace('/', '_')}"

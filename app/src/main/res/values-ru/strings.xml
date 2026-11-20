@@ -128,6 +128,56 @@
     <string name="buy_qty_label">Количество</string>
     <string name="qty_or_note">Количество или заметка</string>
 
+    <!-- База продуктов -->
+    <string name="tab_catalog">База</string>
+    <string name="catalog_title">База продуктов</string>
+    <string name="catalog_counter">В наличии %1$d из %2$d</string>
+    <string name="catalog_search_hint">Поиск по базе…</string>
+    <string name="catalog_search_nothing">Попробуйте другое название</string>
+    <string name="catalog_filter_all">Все</string>
+    <string name="catalog_filter_out">Нет в наличии</string>
+    <string name="catalog_empty_title">База пока пуста</string>
+    <string name="catalog_empty_subtitle">Всё, что вы когда-либо добавляли в комнаты, остаётся здесь — даже когда заканчивается.</string>
+    <string name="catalog_out_badge">нет</string>
+    <string name="catalog_place_unknown">Место не записано</string>
+    <string name="catalog_places_more">+%1$d</string>
+    <string name="catalog_out_hint">Сейчас закончилось</string>
+    <string name="catalog_stock_fmt">Есть: %1$s · %2$s</string>
+    <string name="catalog_last_place">Последнее место: %1$s</string>
+    <string name="catalog_used_count">Добавляли %1$d раз</string>
+    <string name="catalog_pick_place">Выбрать место</string>
+    <string name="catalog_add_here">Добавить на место</string>
+    <string name="catalog_buy">В список покупок</string>
+    <string name="catalog_delete_hint">Товары на местах остаются — стирается только память базы.</string>
+    <string name="catalog_deleted_snack">«%1$s» убрано из базы</string>
+    <string name="catalog_restore">Вернуть</string>
+    <string name="catalog_edit_title">Настройки продукта</string>
+    <string name="catalog_default_qty">Обычно берут</string>
+    <string name="catalog_barcode">Штрихкод</string>
+    <string name="pick_place_empty">Мест пока нет — добавьте комнату и место в разделах «Еда» или «Химия».</string>
+    <string name="restock_done_fmt">%1$s × %2$s → %3$s</string>
+    <string name="restock_place_title">Куда положить «%1$s»?</string>
+    <string name="restock_place_hint">Прежнее место удалено или не было записано.</string>
+
+    <!-- Привычки, цены, перемещение, экспорт -->
+    <string name="price_label">Цена</string>
+    <string name="store_label">Магазин</string>
+    <string name="section_due">Пора докупить</string>
+    <string name="due_hint">Обычно берут раз в %1$d дней · сейчас нет</string>
+    <string name="catalog_filter_forgotten">Забытые</string>
+    <string name="catalog_due_badge">раз в %1$d дн.</string>
+    <string name="catalog_forgotten_badge">давно не брали</string>
+    <string name="catalog_due_hint">Обычно берут раз в %1$d дней — пора докупить</string>
+    <string name="catalog_last_price">Цена: %1$s</string>
+    <string name="catalog_last_store">в %1$s</string>
+    <string name="catalog_shelf_life">Срок годности, дней</string>
+    <string name="catalog_move">Переложить</string>
+    <string name="catalog_move_title">Переложить «%1$s» в</string>
+    <string name="catalog_move_hint">Если там уже лежит этот продукт, количество прибавится к нему.</string>
+    <string name="catalog_export">Экспорт базы</string>
+    <string name="catalog_export_subject">База продуктов ПищеБлок</string>
+    <string name="catalog_export_fail">Некуда отправить — нет приложения, которое примет экспорт</string>
+
     <!-- Auth -->
     <string name="auth_welcome">Добро пожаловать в ПищеБлок</string>
     <string name="auth_subtitle">Учёт запасов продуктов и бытовой химии</string>
@@ -220,4 +270,7 @@
         <item quantity="many">Заканчивается: %1$d</item>
         <item quantity="other">Заканчивается: %1$d</item>
     </plurals>
+    <string name="item_from_base">Из базы (%1$d)</string>
+    <string name="item_from_base_search">Поиск по базе</string>
+    <string name="item_from_base_empty">В базе пока пусто</string>
 </resources>

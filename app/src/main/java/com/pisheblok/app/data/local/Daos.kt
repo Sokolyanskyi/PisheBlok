@@ -17,6 +17,9 @@ interface LocationDao {
     @Query("SELECT * FROM locations WHERE id = :id")
     suspend fun byId(id: String): LocationEntity?
 
+    @Query("SELECT * FROM locations")
+    suspend fun allOnce(): List<LocationEntity>
+
     @Query("SELECT * FROM locations WHERE dirty = 1")
     suspend fun dirty(): List<LocationEntity>
 
@@ -48,9 +51,8 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE id = :id")
     suspend fun byId(id: String): ItemEntity?
 
-    /** One row per distinct name — used for quick-add suggestions. */
-    @Query("SELECT * FROM items WHERE isDeleted = 0 AND section = :section GROUP BY name ORDER BY MAX(updatedAt) DESC LIMIT 50")
-    fun suggestions(section: String): Flow<List<ItemEntity>>
+    @Query("SELECT * FROM items")
+    suspend fun allOnce(): List<ItemEntity>
 
     @Query("SELECT * FROM items WHERE dirty = 1")
     suspend fun dirty(): List<ItemEntity>
@@ -74,6 +76,9 @@ interface ShoppingDao {
     @Query("SELECT * FROM shopping WHERE id = :id")
     suspend fun byId(id: String): ShoppingEntity?
 
+    @Query("SELECT * FROM shopping WHERE isDeleted = 0")
+    suspend fun allOnce(): List<ShoppingEntity>
+
     @Query("SELECT MIN(sortOrder) FROM shopping WHERE isDeleted = 0")
     suspend fun minSortOrder(): Long?
 
@@ -91,4 +96,41 @@ interface ShoppingDao {
 
     @Query("UPDATE shopping SET isDeleted = 1, dirty = 1, updatedAt = :now WHERE done = 1 AND isDeleted = 0")
     suspend fun clearDone(now: Long)
+}
+
+@Dao
+interface CatalogDao {
+
+    /** Вся база, «часто используемое» сверху. */
+    @Query("SELECT * FROM catalog WHERE isDeleted = 0 ORDER BY useCount DESC, updatedAt DESC")
+    fun observeAll(): Flow<List<CatalogEntity>>
+
+    @Query("SELECT * FROM catalog WHERE isDeleted = 0 AND section = :section ORDER BY useCount DESC, updatedAt DESC")
+    fun observeBySection(section: String): Flow<List<CatalogEntity>>
+
+    @Query("SELECT * FROM catalog WHERE id = :id")
+    suspend fun byId(id: String): CatalogEntity?
+
+    /** Один штрихкод = один продукт, даже если название меняли. */
+    @Query("SELECT * FROM catalog WHERE isDeleted = 0 AND barcode = :barcode LIMIT 1")
+    suspend fun byBarcode(barcode: String): CatalogEntity?
+
+    /** Включая tombstone-записи: backfill не должен воскрешать удалённое вручную. */
+    @Query("SELECT * FROM catalog")
+    suspend fun allOnce(): List<CatalogEntity>
+
+    @Query("SELECT * FROM catalog WHERE dirty = 1")
+    suspend fun dirty(): List<CatalogEntity>
+
+    @Upsert
+    suspend fun upsert(e: CatalogEntity)
+
+    @Upsert
+    suspend fun upsertAll(list: List<CatalogEntity>)
+
+    @Query("DELETE FROM catalog WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE catalog SET dirty = 0 WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun markSyncedIfUnchanged(id: String, updatedAt: Long)
 }

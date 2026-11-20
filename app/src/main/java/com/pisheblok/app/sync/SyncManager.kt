@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.pisheblok.app.auth.AuthManager
+import com.pisheblok.app.data.local.CatalogEntity
 import com.pisheblok.app.data.local.ItemEntity
 import com.pisheblok.app.data.local.LocationEntity
 import com.pisheblok.app.data.local.ShoppingEntity
@@ -98,6 +99,10 @@ class SyncManager(
             val docs = snap?.documents ?: return@addSnapshotListener
             scope.launch { applyMergedShopping(docs.mapNotNull { it.toShopping() }) }
         }
+        listeners += fs.collection("$base/catalog").addSnapshotListener { snap, _ ->
+            val docs = snap?.documents ?: return@addSnapshotListener
+            scope.launch { applyMergedCatalog(docs.mapNotNull { it.toCatalog() }) }
+        }
 
         scope.launch { fullSync() }
     }
@@ -134,6 +139,10 @@ class SyncManager(
                 val shopping = fs.collection("$base/shopping").get().await()
                     .documents.mapNotNull { it.toShopping() }
                 applyMergedShopping(shopping)
+
+                val catalog = fs.collection("$base/catalog").get().await()
+                    .documents.mapNotNull { it.toCatalog() }
+                applyMergedCatalog(catalog)
 
                 pushDirty()
                 _status.value = SyncStatus.Ok
@@ -173,6 +182,14 @@ class SyncManager(
                 }.commit().await()
                 chunk.forEach { repo.markShoppingSynced(it) }
             }
+            while (true) {
+                val chunk = repo.dirtyCatalog().take(BATCH)
+                if (chunk.isEmpty()) break
+                fs.batch().apply {
+                    chunk.forEach { set(fs.document("$base/catalog/${it.id}"), it.toFsMap()) }
+                }.commit().await()
+                chunk.forEach { repo.markCatalogSynced(it) }
+            }
             if (_status.value is SyncStatus.Error || _status.value is SyncStatus.Offline) {
                 _status.value = SyncStatus.Ok
             }
@@ -207,6 +224,15 @@ class SyncManager(
             val local = repo.localShoppingById(r.id)
             if (local == null || r.updatedAt > local.updatedAt) {
                 repo.upsertRemoteShopping(listOf(r.copy(dirty = false)))
+            }
+        }
+    }
+
+    private suspend fun applyMergedCatalog(remote: List<CatalogEntity>) {
+        for (r in remote) {
+            val local = repo.localCatalogById(r.id)
+            if (local == null || r.updatedAt > local.updatedAt) {
+                repo.upsertRemoteCatalog(listOf(r.copy(dirty = false)))
             }
         }
     }
@@ -249,6 +275,31 @@ class SyncManager(
         "priority" to priority,
         "sortOrder" to sortOrder,
         "sourceItemId" to sourceItemId,
+        "section" to section,
+        "price" to price,
+        "store" to store,
+        "createdAt" to createdAt,
+        "updatedAt" to updatedAt,
+        "isDeleted" to isDeleted,
+    )
+
+    private fun CatalogEntity.toFsMap() = mapOf(
+        "name" to name,
+        "nameKey" to nameKey,
+        "section" to section,
+        "unit" to unit,
+        "category" to category,
+        "minQty" to minQty,
+        "barcode" to barcode,
+        "lastLocationId" to lastLocationId,
+        "lastLocationPath" to lastLocationPath,
+        "lastQty" to lastQty,
+        "useCount" to useCount,
+        "lastBoughtAt" to lastBoughtAt,
+        "buyIntervalDays" to buyIntervalDays,
+        "shelfLifeDays" to shelfLifeDays,
+        "lastPrice" to lastPrice,
+        "lastStore" to lastStore,
         "createdAt" to createdAt,
         "updatedAt" to updatedAt,
         "isDeleted" to isDeleted,
@@ -298,9 +349,40 @@ class SyncManager(
         priority = getString("priority") ?: "URGENT",
         sortOrder = getLong("sortOrder") ?: 0L,
         sourceItemId = getString("sourceItemId"),
+        section = getString("section"),
+        price = getDouble("price"),
+        store = getString("store"),
         createdAt = getLong("createdAt") ?: 0L,
         updatedAt = getLong("updatedAt") ?: 0L,
         isDeleted = getBoolean("isDeleted") ?: false,
         dirty = false,
     )
+
+    private fun DocumentSnapshot.toCatalog(): CatalogEntity? {
+        val name = getString("name") ?: return null
+        val section = getString("section") ?: return null
+        return CatalogEntity(
+            id = id,
+            name = name,
+            nameKey = getString("nameKey") ?: name.lowercase(),
+            section = section,
+            unit = getString("unit") ?: "pcs",
+            category = getString("category") ?: "other",
+            minQty = getDouble("minQty") ?: 0.0,
+            barcode = getString("barcode"),
+            lastLocationId = getString("lastLocationId"),
+            lastLocationPath = getString("lastLocationPath") ?: "",
+            lastQty = getDouble("lastQty") ?: 1.0,
+            useCount = (getLong("useCount") ?: 1L).toInt(),
+            lastBoughtAt = getLong("lastBoughtAt"),
+            buyIntervalDays = getDouble("buyIntervalDays") ?: 0.0,
+            shelfLifeDays = getLong("shelfLifeDays")?.toInt(),
+            lastPrice = getDouble("lastPrice"),
+            lastStore = getString("lastStore"),
+            createdAt = getLong("createdAt") ?: 0L,
+            updatedAt = getLong("updatedAt") ?: 0L,
+            isDeleted = getBoolean("isDeleted") ?: false,
+            dirty = false,
+        )
+    }
 }

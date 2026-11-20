@@ -48,16 +48,21 @@ data class ItemUi(
     val minQty: Double,
     val barcode: String? = null,
     val deleted: Boolean = false,
+    val section: Section? = null,
 ) {
     val isLow: Boolean get() = qty <= minQty && !deleted
 }
 
-/** Quick-add hint derived from previously entered items. */
+/** Quick-add hint derived from the catalog («база»), not only from live stock. */
 data class ItemSuggestion(
+    val id: String,
     val name: String,
     val unit: QuantityUnit,
     val category: ItemCategory,
     val minQty: Double,
+    val lastQty: Double = 1.0,
+    val shelfLifeDays: Int? = null,
+    val barcode: String? = null,
 )
 
 data class BrowserState(
@@ -113,15 +118,19 @@ class LocationsViewModel(
         buildSearch(src.locs, src.items, s, q)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchState())
 
-    /** Distinct previously used items for quick-add hints. */
+    /** Подсказки при вводе — из «базы»: продукт всплывает, даже если его нет в наличии. */
     val suggestions: StateFlow<List<ItemSuggestion>> = repo.observeSuggestions(section)
         .map { list ->
             list.map {
                 ItemSuggestion(
+                    id = it.id,
                     name = it.name,
                     unit = QuantityUnit.fromId(it.unit),
                     category = ItemCategory.fromId(it.category),
                     minQty = it.minQty,
+                    lastQty = it.lastQty.takeIf { q -> q > 0.0 } ?: 1.0,
+                    shelfLifeDays = it.shelfLifeDays,
+                    barcode = it.barcode,
                 )
             }
         }
@@ -249,7 +258,12 @@ class LocationsViewModel(
     /** Adds the item to the "Buy" list with the chosen quantity and priority. */
     fun addBuy(item: ItemUi, qty: Double, qtyNote: String?, urgent: Boolean) {
         viewModelScope.launch {
-            repo.addShopping(item.name, qty, qtyNote, item.unit, if (urgent) ShoppingPriority.URGENT else ShoppingPriority.LATER, item.id)
+            repo.addShopping(
+                item.name, qty, qtyNote, item.unit,
+                if (urgent) ShoppingPriority.URGENT else ShoppingPriority.LATER,
+                item.id,
+                item.section ?: section,
+            )
         }
     }
 
@@ -371,6 +385,7 @@ class LocationsViewModel(
             minQty = minQty,
             barcode = barcode,
             deleted = isDeleted,
+            section = runCatching { Section.valueOf(this.section) }.getOrNull(),
         )
     }
 

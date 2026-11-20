@@ -2,12 +2,15 @@ package com.pisheblok.app.ui.locations
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,6 +24,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +65,7 @@ import com.pisheblok.app.ui.components.parseQty
 import com.pisheblok.app.ui.motion.components.JellyScale
 import com.pisheblok.app.ui.theme.Blok
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -100,6 +106,8 @@ fun EditItemSheet(
     val barcode: String? = barcodeRaw.ifBlank { null }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var advancedExpanded by rememberSaveable { mutableStateOf(editing != null) }
+    var baseExpanded by rememberSaveable { mutableStateOf(false) }
+    var baseQuery by rememberSaveable { mutableStateOf("") }
 
     var scanMissed by rememberSaveable { mutableStateOf(false) }
     val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -119,6 +127,9 @@ fun EditItemSheet(
     val filteredSuggestions = suggestions
         .filter { s -> s.name.contains(name.trim(), ignoreCase = true) && !s.name.equals(name.trim(), ignoreCase = true) }
         .take(3)
+    val baseRows = if (baseQuery.isBlank()) suggestions else suggestions.filter {
+        it.name.contains(baseQuery.trim(), ignoreCase = true)
+    }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -187,12 +198,113 @@ fun EditItemSheet(
                                     unit = s.unit
                                     category = s.category
                                     minQtyText = formatQty(s.minQty)
+                                    s.barcode?.let { barcodeRaw = it }
                                 },
                                 label = { Text(s.name, maxLines = 1) },
                             )
                         }
                     }
                 }
+
+                // ---------- Выбор продукта из базы ----------
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(Blok.pill)
+                        .clickable { baseExpanded = !baseExpanded }
+                        .padding(vertical = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.item_from_base, suggestions.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        if (baseExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (baseExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = baseQuery,
+                            onValueChange = { baseQuery = it },
+                            label = { Text(stringResource(R.string.item_from_base_search)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.small,
+                        )
+                        if (baseRows.isEmpty()) {
+                            Text(
+                                stringResource(R.string.item_from_base_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 240.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                items(baseRows, key = { it.id }) { s ->
+                                    Card(
+                                        onClick = {
+                                            name = s.name
+                                            unit = s.unit
+                                            category = s.category
+                                            minQtyText = formatQty(s.minQty)
+                                            qtyText = formatQty(s.lastQty)
+                                            s.barcode?.let { barcodeRaw = it }
+                                            expiryRaw = s.shelfLifeDays?.let { days ->
+                                                LocalDate.now().plusDays(days.toLong())
+                                                    .atStartOfDay(ZoneId.systemDefault())
+                                                    .toInstant().toEpochMilli()
+                                            } ?: -1L
+                                            baseExpanded = false
+                                        },
+                                        shape = MaterialTheme.shapes.small,
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        ),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(
+                                                horizontal = 12.dp, vertical = 8.dp
+                                            ),
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    s.name,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    maxLines = 1,
+                                                )
+                                                Text(
+                                                    "${s.category.label()} · ${stringResource(R.string.item_min_qty)} ${formatQty(s.minQty)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "${formatQty(s.lastQty)} ${s.unit.label()}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = qtyText,

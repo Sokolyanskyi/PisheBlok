@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +72,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -112,18 +114,27 @@ fun parseQty(text: String): Double? =
     text.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it >= 0 }
 
 /** Разобранное количество для списка покупок: число или текстовая заметка. */
-data class BuyQtyInput(val qty: Double, val note: String?)
+data class BuyQtyInput(
+    val qty: Double,
+    val note: String?,
+    val price: Double? = null,
+    val store: String? = null,
+)
 
 /**
  * Количество для списка покупок — свободный ввод: число («2», «1,5»),
  * любой текст («пару пачек») или пусто. Число > 0 превращается в [BuyQtyInput.qty],
  * всё остальное (включая пустую строку) — в [BuyQtyInput.note].
  */
-fun parseBuyQtyInput(text: String): BuyQtyInput {
+fun parseBuyQtyInput(
+    text: String,
+    price: Double? = null,
+    store: String? = null,
+): BuyQtyInput {
     val trimmed = text.trim()
     val parsed = parseQty(trimmed)
-    return if (parsed != null && parsed > 0.0) BuyQtyInput(parsed, null)
-    else BuyQtyInput(0.0, trimmed.ifBlank { null })
+    return if (parsed != null && parsed > 0.0) BuyQtyInput(parsed, null, price, store)
+    else BuyQtyInput(0.0, trimmed.ifBlank { null }, price, store)
 }
 
 fun expiryStateOf(expiry: Long?, today: LocalDate = LocalDate.now()): ExpiryState {
@@ -984,10 +995,18 @@ fun QtyDialog(
     onDismiss: () -> Unit,
     urgent: Boolean = true,
     onUrgentChange: (Boolean) -> Unit = {},
+    showPrice: Boolean = false,
+    initialPrice: Double? = null,
+    initialStore: String? = null,
+    priceHint: String? = null,
 ) {
     // Поле пустое изначально: количество необязательно — можно число,
     // текст («пару пачек») или оставить пустым.
     var text by rememberSaveable { mutableStateOf("") }
+    var priceText by rememberSaveable(initialPrice) {
+        mutableStateOf(initialPrice?.let { formatQty(it) }.orEmpty())
+    }
+    var storeText by rememberSaveable(initialStore) { mutableStateOf(initialStore.orEmpty()) }
     val parsed = parseQty(text)
 
     // Пределы желе-шкалы — от единицы измерения.
@@ -1030,11 +1049,46 @@ fun QtyDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 PriorityChips(urgent = urgent, onUrgentChange = onUrgentChange)
+                if (showPrice) {
+                    Spacer(Modifier.height(8.dp))
+                    if (priceHint != null) {
+                        Text(
+                            priceHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = priceText,
+                            onValueChange = { priceText = it },
+                            label = { Text(stringResource(R.string.price_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = storeText,
+                            onValueChange = { storeText = it },
+                            label = { Text(stringResource(R.string.store_label)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             // Пустое количество разрешено — добавляем и без него.
-            TextButton(onClick = { onConfirm(parseBuyQtyInput(text)) }) { Text(confirmText) }
+            TextButton(onClick = {
+                onConfirm(
+                    parseBuyQtyInput(
+                        text,
+                        parseQty(priceText),
+                        storeText.trim().ifBlank { null },
+                    )
+                )
+            }) { Text(confirmText) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

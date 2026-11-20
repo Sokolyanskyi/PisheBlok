@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,10 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,16 +82,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pisheblok.app.R
 import com.pisheblok.app.data.model.QuantityUnit
+import com.pisheblok.app.data.model.Section
 import com.pisheblok.app.data.model.formatQty
 import com.pisheblok.app.ui.components.DropdownField
 import com.pisheblok.app.ui.components.EmptyState
 import com.pisheblok.app.ui.components.ExpiryBadge
 import com.pisheblok.app.ui.components.LocalAppContainer
 import com.pisheblok.app.ui.components.BuyQtyInput
+import com.pisheblok.app.ui.components.PlacePickerDialog
 import com.pisheblok.app.ui.components.PriorityChips
 import com.pisheblok.app.ui.components.QtyDialog
+import com.pisheblok.app.ui.components.SmallChip
 import com.pisheblok.app.ui.components.label
 import com.pisheblok.app.ui.components.parseBuyQtyInput
+import com.pisheblok.app.ui.components.parseQty
 import com.pisheblok.app.ui.locations.ItemUi
 import com.pisheblok.app.ui.motion.BlokMotion
 import com.pisheblok.app.ui.motion.animatePlacementInColumn
@@ -124,28 +128,42 @@ fun ShoppingScreen() {
     val editEntryId = remember { mutableStateOf<String?>(null) }
 
     val addedMsg = stringResource(R.string.added_to_list)
-    val restockMsg = stringResource(R.string.restock_snack)
 
-    // Стабильный колбэк: списки не рекомпозируют при каждой рекомпозиции экрана.
-    val onToggleEntry: (BuyUi, Boolean, String) -> Unit = remember(vm, snackbar, scope, restockMsg) {
-        { entry: BuyUi, checked: Boolean, restockAction: String ->
-            vm.setDone(entry.id, checked)
-            if (checked && entry.sourceItemId != null) {
-                scope.launch {
-                    val result = snackbar.showSnackbar(
-                        message = restockMsg,
-                        actionLabel = restockAction,
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        vm.restock(entry.id)
-                    }
-                }
-            }
+    // Отметили «куплено» → покупка сама возвращается на склад: к живой
+    // позиции, на прежнее место из базы, а если место неизвестно —
+    // поднимаем выбор места. Это и есть «докупили — плюснулось».
+    val onToggleEntry: (BuyUi, Boolean) -> Unit = remember(vm) {
+        { entry: BuyUi, checked: Boolean ->
+            if (checked) vm.markBought(entry.id) else vm.setDone(entry.id, false)
         }
     }
     val onEditEntry: (String) -> Unit = remember { { editEntryId.value = it } }
     val onDeleteEntry: (String) -> Unit = remember { { vm.deleteEntry(it) } }
+
+    // Сообщение о том, куда легла покупка.
+    val restockDoneFmt = stringResource(R.string.restock_done_fmt)
+    LaunchedEffect(vm) {
+        vm.restocked.collect { done ->
+            snackbar.showSnackbar(
+                restockDoneFmt.format(done.name, formatQty(done.qty), done.locationPath)
+            )
+        }
+    }
+
+    val pendingPlace by vm.pendingPlace.collectAsStateWithLifecycle()
+    val places = state.places
+    val pendingPrompt = pendingPlace
+    if (pendingPrompt != null) {
+        PlacePickerDialog(
+            title = stringResource(R.string.restock_place_title, pendingPrompt.pending.name),
+            subtitle = stringResource(R.string.restock_place_hint),
+            places = places,
+            initialSection = runCatching { Section.valueOf(pendingPrompt.pending.section) }
+                .getOrDefault(Section.FOOD),
+            onDismiss = { vm.dismissPendingPlace() },
+            onPick = { vm.choosePlace(it.id) },
+        )
+    }
 
     // ---------- drag & drop: между «Срочно»/«Потом» и внутри списка ----------
     val haptics = LocalHapticFeedback.current
@@ -282,6 +300,26 @@ fun ShoppingScreen() {
                 }
             }
 
+            // ---------- «пора докупить» по частоте покупок из базы ----------
+            if (state.due.isNotEmpty()) {
+                item(key = "due_header") {
+                    Text(
+                        stringResource(R.string.section_due),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(state.due, key = { "due-${it.id}" }) { due ->
+                    DueRow(
+                        due = due,
+                        onAdd = {
+                            vm.addDue(due)
+                            scope.launch { snackbar.showSnackbar(addedMsg) }
+                        },
+                    )
+                }
+            }
+
             // ---------- buy list: секции на пружинных аккордеонах ----------
             item(key = "buy_header") {
                 Row(
@@ -378,12 +416,13 @@ fun ShoppingScreen() {
             confirmText = stringResource(R.string.add_to_list),
             onConfirm = { input ->
                 scope.launch { snackbar.showSnackbar(addedMsg) }
-                vm.addFromItem(item, input.qty, input.note, buyUrgent.value)
+                vm.addFromItem(item, input.qty, input.note, buyUrgent.value, input.price, input.store)
                 buyForItem.value = null
             },
             onDismiss = { buyForItem.value = null },
             urgent = buyUrgent.value,
             onUrgentChange = { buyUrgent.value = it },
+            showPrice = true,
         )
     }
     if (showManualAdd) {
@@ -394,10 +433,11 @@ fun ShoppingScreen() {
             initialUnit = QuantityUnit.PCS,
             initialUrgent = true,
             onConfirm = { name, input, unit, urgent ->
-                vm.addManual(name, input.qty, input.note, unit, urgent)
+                vm.addManual(name, input.qty, input.note, unit, urgent, input.price, input.store)
                 showManualAdd = false
             },
             onDismiss = { showManualAdd = false },
+            showPrice = true,
         )
     }
     editEntryId.value?.let { id ->
@@ -444,7 +484,7 @@ private fun BuySection(
     onDragStart: (BuyUi) -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: (BuyUi) -> Unit,
-    onToggle: (BuyUi, Boolean, String) -> Unit,
+    onToggle: (BuyUi, Boolean) -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -511,10 +551,6 @@ private fun BuySection(
                     // key по id: remember-аниматоры принадлежат записи, а не слоту
                     // колонки — переезд айтема при отметке анимируется.
                     key(entry.id) {
-                        val qtyLabel = buyQtyLabel(entry)
-                        // Без количества — действие без «0 шт».
-                        val restockAction = qtyLabel?.let { stringResource(R.string.restock_action, it) }
-                            ?: stringResource(R.string.restock_no_qty)
                         BuyRow(
                             entry = entry,
                             dragging = draggingId == entry.id,
@@ -522,7 +558,7 @@ private fun BuySection(
                             onDragStart = { onDragStart(entry) },
                             onDrag = onDrag,
                             onDragEnd = { onDragEnd(entry) },
-                            onToggle = { checked -> onToggle(entry, checked, restockAction) },
+                            onToggle = { checked -> onToggle(entry, checked) },
                             onEdit = { onEdit(entry.id) },
                             onDelete = { onDelete(entry.id) },
                         )
@@ -558,6 +594,50 @@ private fun InsertIndicator() {
 }
 
 // ---------- rows ----------
+
+/** Одна подсказка «пора докупить»: касание сразу кладёт продукт в список. */
+@Composable
+private fun DueRow(due: DueUi, onAdd: () -> Unit) {
+    Card(
+        onClick = onAdd,
+        shape = Blok.cardSmall,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .blokCardShadow(Blok.cardSmall),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = Blok.Space.l, vertical = 10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    due.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(R.string.due_hint, due.intervalDays),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            SmallChip(
+                text = "${formatQty(due.qty)} ${due.unit.label()}",
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            )
+            IconButton(onClick = onAdd) {
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_to_list))
+            }
+        }
+    }
+}
 
 @Composable
 private fun LowRow(item: ItemUi, onBuy: () -> Unit) {
@@ -831,6 +911,7 @@ private fun EntryDialog(
     initialQtyText: String,
     initialUnit: QuantityUnit,
     initialUrgent: Boolean,
+    showPrice: Boolean = false,
     onConfirm: (name: String, qty: BuyQtyInput, unit: QuantityUnit, urgent: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -839,6 +920,8 @@ private fun EntryDialog(
     var qtyText by rememberSaveable { mutableStateOf(initialQtyText) }
     var unit by rememberSaveable { mutableStateOf(initialUnit) }
     var urgent by rememberSaveable { mutableStateOf(initialUrgent) }
+    var priceText by rememberSaveable { mutableStateOf("") }
+    var storeText by rememberSaveable { mutableStateOf("") }
     val valid = name.isNotBlank()
 
     AlertDialog(
@@ -873,12 +956,44 @@ private fun EntryDialog(
                     )
                 }
                 PriorityChips(urgent = urgent, onUrgentChange = { urgent = it })
+                if (showPrice) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = priceText,
+                            onValueChange = { priceText = it },
+                            label = { Text(stringResource(R.string.price_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.small,
+                        )
+                        OutlinedTextField(
+                            value = storeText,
+                            onValueChange = { storeText = it },
+                            label = { Text(stringResource(R.string.store_label)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.small,
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = valid,
-                onClick = { onConfirm(name, parseBuyQtyInput(qtyText), unit, urgent) },
+                onClick = {
+                    onConfirm(
+                        name,
+                        parseBuyQtyInput(
+                            qtyText,
+                            parseQty(priceText),
+                            storeText.trim().ifBlank { null },
+                        ),
+                        unit,
+                        urgent,
+                    )
+                },
             ) {
                 Text(stringResource(if (initialName.isEmpty()) R.string.add else R.string.save))
             }

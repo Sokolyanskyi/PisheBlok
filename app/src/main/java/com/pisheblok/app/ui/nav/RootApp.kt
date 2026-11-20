@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.LunchDining
@@ -91,6 +92,7 @@ import com.pisheblok.app.auth.AuthState
 import com.pisheblok.app.data.model.Section
 import com.pisheblok.app.sync.SyncStatus
 import com.pisheblok.app.ui.auth.AuthScreen
+import com.pisheblok.app.ui.catalog.CatalogScreen
 import com.pisheblok.app.ui.components.LocalAppContainer
 import com.pisheblok.app.ui.locations.LocationsScreen
 import com.pisheblok.app.ui.motion.LocalMotionEnabled
@@ -107,6 +109,7 @@ private object Routes {
     const val FOOD = "food"
     const val SHOPPING = "shopping"
     const val CHEM = "chem"
+    const val CATALOG = "catalog"
 }
 
 private data class MainTabSpec(val route: String, val icon: ImageVector, val labelRes: Int)
@@ -122,6 +125,7 @@ private val mainTabs = listOf(
     MainTabSpec(Routes.FOOD, Icons.Rounded.LunchDining, R.string.tab_food),
     MainTabSpec(Routes.SHOPPING, Icons.Rounded.ShoppingCart, R.string.tab_shopping),
     MainTabSpec(Routes.CHEM, Icons.Rounded.Science, R.string.tab_chem),
+    MainTabSpec(Routes.CATALOG, Icons.Rounded.Inventory2, R.string.tab_catalog),
 )
 
 @Composable
@@ -261,6 +265,9 @@ fun MainScaffold() {
                         title = stringResource(R.string.chem_title),
                         onGoShopping = { navController.goToTab(Routes.SHOPPING) },
                     )
+                }
+                composable(Routes.CATALOG) {
+                    CatalogScreen()
                 }
             }
         }
