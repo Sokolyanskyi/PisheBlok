@@ -12,6 +12,9 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -83,8 +86,17 @@ class PisheBlokWidget : GlanceAppWidget() {
 
         provideContent {
             GlanceTheme {
+                // Цвета берём из GlanceTheme (динамические у лаунчера, иначе
+                // M3 с day/night) — виджет следует теме и тёмному режиму.
+                // Тап по виджету открывает приложение.
+                val colors = GlanceTheme.colors
                 Box(
-                    modifier = GlanceModifier.fillMaxSize().padding(8.dp),
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .background(colors.surface)
+                        .cornerRadius(24.dp)
+                        .clickable(actionStartActivity<MainActivity>())
+                        .padding(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -94,12 +106,12 @@ class PisheBlokWidget : GlanceAppWidget() {
                         ) {
                             Text(
                                 text = stats.expiredSoon.toString(),
-                                style = TextStyle(color = ColorProvider(Color(0xFFBA1A1A)), fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                style = TextStyle(color = colors.error, fontSize = 22.sp, fontWeight = FontWeight.Bold),
                             )
                             Spacer(modifier = GlanceModifier.height(2.dp))
                             Text(
                                 text = context.getString(R.string.widget_expired),
-                                style = TextStyle(color = ColorProvider(Color(0xFF53433E)), fontSize = 11.sp),
+                                style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp),
                                 maxLines = 1,
                             )
                         }
@@ -109,12 +121,12 @@ class PisheBlokWidget : GlanceAppWidget() {
                         ) {
                             Text(
                                 text = stats.low.toString(),
-                                style = TextStyle(color = ColorProvider(Color(0xFF9A6700)), fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                style = TextStyle(color = colors.tertiary, fontSize = 22.sp, fontWeight = FontWeight.Bold),
                             )
                             Spacer(modifier = GlanceModifier.height(2.dp))
                             Text(
                                 text = context.getString(R.string.widget_low),
-                                style = TextStyle(color = ColorProvider(Color(0xFF53433E)), fontSize = 11.sp),
+                                style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp),
                                 maxLines = 1,
                             )
                         }
@@ -124,12 +136,12 @@ class PisheBlokWidget : GlanceAppWidget() {
                         ) {
                             Text(
                                 text = stats.toBuy.toString(),
-                                style = TextStyle(color = ColorProvider(Color(0xFF4F6440)), fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                style = TextStyle(color = colors.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold),
                             )
                             Spacer(modifier = GlanceModifier.height(2.dp))
                             Text(
                                 text = context.getString(R.string.widget_buy),
-                                style = TextStyle(color = ColorProvider(Color(0xFF53433E)), fontSize = 11.sp),
+                                style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp),
                                 maxLines = 1,
                             )
                         }

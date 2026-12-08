@@ -94,8 +94,8 @@ fun AddLocationDialog(
                     com.pisheblok.app.ui.motion.components.HoldButton(
                         label = stringResource(R.string.delete),
                         onConfirm = onDelete,
-                        height = 40.dp,
-                        modifier = Modifier.width(132.dp),
+                        height = 48.dp,
+                        modifier = Modifier.width(148.dp),
                     )
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

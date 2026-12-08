@@ -229,9 +229,9 @@ fun CatalogScreen() {
                     start = Blok.Space.l,
                     end = Blok.Space.l,
                     top = Blok.Space.xs,
-                    bottom = 100.dp,
+                    bottom = Blok.Space.navClearance,
                 ),
-                verticalArrangement = Arrangement.spacedBy(Blok.Space.s + 2.dp),
+                verticalArrangement = Arrangement.spacedBy(Blok.Space.m10),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(state.items, key = { it.id }) { row ->
@@ -559,9 +559,14 @@ private fun CatalogSheet(
                 Text(stringResource(R.string.catalog_add_here))
             }
 
+            // Действия не сжимаются на узких экранах и при крупном шрифте:
+            // ряд скроллится по горизонтали.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Blok.Space.s),
-                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
             ) {
                 if (row.inStock) {
                     TextButton(onClick = onMove) {
@@ -574,7 +579,6 @@ private fun CatalogSheet(
                 TextButton(onClick = onEdit) {
                     Text(stringResource(R.string.edit))
                 }
-                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDelete) {
                     Text(
                         stringResource(R.string.delete),

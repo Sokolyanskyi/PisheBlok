@@ -3,7 +3,7 @@ package com.pisheblok.app.ui.motion.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -25,8 +25,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,7 +42,7 @@ import kotlinx.coroutines.launch
  * — желе-поп (приседание + отскок 320/0.50). Все значения читаются
  * ВНУТРИ draw/graphicsLayer — рекомпозиции на кадр нет, только перерисовка.
  *
- * @param boxSize сторона квадрата-дорожки (зона касания — 40dp)
+ * @param boxSize сторона квадрата-дорожки (зона касания — 48dp)
  */
 @Composable
 fun SpringCheckbox(
@@ -98,15 +97,17 @@ fun SpringCheckbox(
 
     Box(
         modifier
-            .size(40.dp)
+            .size(48.dp)
             .pressScale(src)
-            .clickable(
+            // toggleable вместо clickable+selected: TalkBack читает
+            // «флажок, установлен/не установлен», а не «выбрано».
+            .toggleable(
+                value = checked,
                 interactionSource = src,
                 indication = null,
                 role = Role.Checkbox,
-                onClick = { onCheckedChange(!checked) },
-            )
-            .semantics { selected = checked },
+                onValueChange = onCheckedChange,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(

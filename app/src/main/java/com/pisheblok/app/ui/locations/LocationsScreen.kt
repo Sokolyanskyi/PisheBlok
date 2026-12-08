@@ -379,7 +379,7 @@ private fun SearchResults(
 ) {
     if (search.results.isEmpty()) {
         EmptyState(
-            emoji = "🔍",
+            emoji = "📖",
             title = stringResource(R.string.search_empty),
             subtitle = "",
         )
@@ -420,7 +420,7 @@ private fun SummaryResults(
 ) {
     if (items.isEmpty()) {
         EmptyState(
-            emoji = "✅",
+            emoji = "🌻",
             title = stringResource(R.string.summary_all_clear),
             subtitle = "",
         )
@@ -478,9 +478,9 @@ private fun LocationsBody(
             start = Blok.Space.l,
             end = Blok.Space.l,
             top = Blok.Space.s,
-            bottom = 100.dp,
+            bottom = Blok.Space.navClearance,
         ),
-        verticalArrangement = Arrangement.spacedBy(Blok.Space.s + 2.dp),
+        verticalArrangement = Arrangement.spacedBy(Blok.Space.m10),
         modifier = Modifier.fillMaxSize(),
     ) {
         // Сводка «что требует внимания» — только на корне секции.

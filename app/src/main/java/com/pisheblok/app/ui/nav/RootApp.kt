@@ -71,12 +71,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +95,7 @@ import com.pisheblok.app.data.model.Section
 import com.pisheblok.app.sync.SyncStatus
 import com.pisheblok.app.ui.auth.AuthScreen
 import com.pisheblok.app.ui.catalog.CatalogScreen
+import com.pisheblok.app.ui.components.FridgeMark
 import com.pisheblok.app.ui.components.LocalAppContainer
 import com.pisheblok.app.ui.locations.LocationsScreen
 import com.pisheblok.app.ui.motion.LocalMotionEnabled
@@ -176,13 +179,27 @@ fun MainScaffold() {
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
 
-    // ask once for notification permission (Android 13+)
+    // Уведомления просим не на старте, а после первого полезного действия:
+    // когда пользователь впервые открыл список покупок. Один раз, с объяснением.
+    val context = LocalContext.current
+    val notifPrefs = remember {
+        context.getSharedPreferences("pisheblok_settings", android.content.Context.MODE_PRIVATE)
+    }
+    var showNotifRationale by rememberSaveable { mutableStateOf(false) }
     val notifPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) {}
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    LaunchedEffect(currentRoute) {
+        val canAsk = android.os.Build.VERSION.SDK_INT >= 33 &&
+            !notifPrefs.getBoolean("notif_asked", false) &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (currentRoute == Routes.SHOPPING && canAsk) {
+            // Фиксируем факт вопроса сразу: отказ не должен всплывать снова.
+            notifPrefs.edit().putBoolean("notif_asked", true).apply()
+            showNotifRationale = true
         }
     }
 
@@ -273,6 +290,26 @@ fun MainScaffold() {
         }
     }
 
+    if (showNotifRationale) {
+        AlertDialog(
+            onDismissRequest = { showNotifRationale = false },
+            title = { Text(stringResource(R.string.notif_rationale_title)) },
+            text = { Text(stringResource(R.string.notif_rationale_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showNotifRationale = false
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }) { Text(stringResource(R.string.notif_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotifRationale = false }) {
+                    Text(stringResource(R.string.notif_later))
+                }
+            },
+        )
+    }
     if (showLanguageDialog) {
         LanguageDialog(onDismiss = { showLanguageDialog = false })
     }
@@ -336,14 +373,20 @@ private fun MainTopBar(
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Логотип-кружок на лайме — как цветной логотип референса.
+                // Логотип-кружок на лайме: фирменный холодильник, как на
+                // launcher-иконке, только инвертированный (графит на лайме).
                 Box(
                     modifier = Modifier
                         .size(32.dp)
                         .background(MaterialTheme.colorScheme.primary, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("🥘", fontSize = 16.sp)
+                    Icon(
+                        FridgeMark,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -365,6 +408,14 @@ private fun MainTopBar(
                 !authState.cloudReady -> MaterialTheme.colorScheme.tertiary
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
+            val syncState = when {
+                !authState.cloudReady -> stringResource(R.string.sync_state_local)
+                syncStatus is SyncStatus.Syncing -> stringResource(R.string.sync_state_syncing)
+                syncStatus is SyncStatus.Ok -> stringResource(R.string.sync_state_ok)
+                syncStatus is SyncStatus.Offline -> stringResource(R.string.sync_state_offline)
+                syncStatus is SyncStatus.Error -> stringResource(R.string.sync_state_error)
+                else -> stringResource(R.string.sync_state_ok)
+            }
             Icon(
                 syncIcon,
                 contentDescription = stringResource(R.string.cd_sync),
@@ -372,7 +423,8 @@ private fun MainTopBar(
                 // rotationZ читается в graphicsLayer — без рекомпозиции на кадр.
                 modifier = Modifier
                     .padding(end = 4.dp)
-                    .graphicsLayer { rotationZ = rotation.value },
+                    .graphicsLayer { rotationZ = rotation.value }
+                    .semantics { stateDescription = syncState },
             )
             Box {
                 IconButton(onClick = { menuOpen = true }) {
@@ -481,12 +533,13 @@ private fun LanguageDialog(onDismiss: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectable(selected = selection == choice.name) {
-                                selection = choice.name
-                            },
+                            .selectable(
+                                selected = selection == choice.name,
+                                role = Role.RadioButton,
+                            ) { selection = choice.name },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = selection == choice.name, onClick = { selection = choice.name })
+                        RadioButton(selected = selection == choice.name, onClick = null)
                         Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
@@ -534,16 +587,47 @@ private fun ThemeScheme.nameRes(): Int = when (this) {
     ThemeScheme.SLATE -> R.string.scheme_slate
 }
 
+/** Курируемые палитры в диалоге; остальные прячутся за «Ещё». */
+private val CURATED_SCHEMES = listOf(
+    ThemeScheme.NEON,
+    ThemeScheme.TERRACOTTA,
+    ThemeScheme.EMERALD,
+    ThemeScheme.OCEAN,
+    ThemeScheme.LAVANDER,
+)
+
 @Composable
 private fun ThemeDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val schemeState = LocalSchemeState.current
     val modeState = com.pisheblok.app.ui.theme.LocalThemeMode.current
-    var selection by rememberSaveable { mutableStateOf(schemeState.value.name) }
-    var modeSelection by rememberSaveable { mutableStateOf(modeState.value.name) }
+    // Снимок для отката: выбор применяется сразу (live-preview на живом UI),
+    // «Отмена» возвращает исходную тему.
+    val originalScheme = remember { schemeState.value }
+    val originalMode = remember { modeState.value }
+    var selection by rememberSaveable { mutableStateOf(originalScheme.name) }
+    var modeSelection by rememberSaveable { mutableStateOf(originalMode.name) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    fun previewMode(name: String) {
+        modeSelection = name
+        com.pisheblok.app.ui.theme.ThemeMode.entries.firstOrNull { it.name == name }
+            ?.let { modeState.value = it }
+    }
+
+    fun previewScheme(name: String) {
+        selection = name
+        ThemeScheme.entries.firstOrNull { it.name == name }?.let { schemeState.value = it }
+    }
+
+    fun cancel() {
+        schemeState.value = originalScheme
+        modeState.value = originalMode
+        onDismiss()
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { cancel() },
         title = { Text(stringResource(R.string.theme_title)) },
         text = {
             Column(
@@ -562,15 +646,17 @@ private fun ThemeDialog(onDismiss: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectable(selected = modeSelection == choice.name) {
-                                modeSelection = choice.name
-                            }
+                            .selectable(
+                                selected = modeSelection == choice.name,
+                                role = Role.RadioButton,
+                            ) { previewMode(choice.name) }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // RadioButton без своего onClick: один фокусируемый узел на вариант.
                         RadioButton(
                             selected = modeSelection == choice.name,
-                            onClick = { modeSelection = choice.name },
+                            onClick = null,
                         )
                         Text(
                             stringResource(
@@ -592,13 +678,15 @@ private fun ThemeDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
-                ThemeScheme.entries.forEach { choice ->
+                val schemes = if (expanded) ThemeScheme.entries else CURATED_SCHEMES
+                schemes.forEach { choice ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectable(selected = selection == choice.name) {
-                                selection = choice.name
-                            }
+                            .selectable(
+                                selected = selection == choice.name,
+                                role = Role.RadioButton,
+                            ) { previewScheme(choice.name) }
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -606,38 +694,34 @@ private fun ThemeDialog(onDismiss: () -> Unit) {
                             choice.previewColors().forEach { color ->
                                 Box(
                                     modifier = Modifier
-                                        .size(18.dp)
+                                        .size(24.dp)
                                         .background(color, CircleShape)
                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                                 )
                             }
                         }
                         Spacer(Modifier.width(12.dp))
-                        RadioButton(
-                            selected = selection == choice.name,
-                            onClick = { selection = choice.name },
-                        )
+                        RadioButton(selected = selection == choice.name, onClick = null)
                         Text(stringResource(choice.nameRes()), style = MaterialTheme.typography.bodyLarge)
                     }
+                }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.scheme_less else R.string.scheme_more))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val choice = ThemeScheme.entries.firstOrNull { it.name == selection } ?: ThemeScheme.NEON
-                val modeChoice = com.pisheblok.app.ui.theme.ThemeMode.entries.firstOrNull { it.name == modeSelection }
-                    ?: com.pisheblok.app.ui.theme.ThemeMode.SYSTEM
-                schemeState.value = choice
-                modeState.value = modeChoice
-                com.pisheblok.app.ui.theme.ThemePrefs.save(context, choice)
-                com.pisheblok.app.ui.theme.ThemePrefs.saveMode(context, modeChoice)
+                // Выбор уже применён live-preview'ом — остаётся сохранить его.
+                com.pisheblok.app.ui.theme.ThemePrefs.save(context, schemeState.value)
+                com.pisheblok.app.ui.theme.ThemePrefs.saveMode(context, modeState.value)
                 onDismiss()
             }) {
                 Text(stringResource(R.string.ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { cancel() }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

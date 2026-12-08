@@ -273,4 +273,28 @@
     <string name="item_from_base">Из базы (%1$d)</string>
     <string name="item_from_base_search">Поиск по базе</string>
     <string name="item_from_base_empty">В базе пока пусто</string>
+
+    <!-- Доступность и мелкая полировка -->
+    <string name="hold_hint">Удержите для подтверждения или нажмите дважды для диалога</string>
+    <string name="hold_progress_fmt">Удержание: %1$d%%</string>
+    <string name="hold_confirm_action">Подтвердить</string>
+    <string name="hold_confirm_message">Это действие нельзя отменить.</string>
+    <string name="cd_toggle_password">Показать или скрыть пароль</string>
+    <string name="cd_flashlight_on">Включить фонарик</string>
+    <string name="cd_flashlight_off">Выключить фонарик</string>
+    <string name="scan_permission_denied">Без доступа к камере сканер не сможет прочитать штрихкод. Продукт можно добавить вручную.</string>
+    <string name="open_settings">Открыть настройки</string>
+    <string name="notif_rationale_title">Напоминания</string>
+    <string name="notif_rationale_text">Разрешите уведомления, чтобы получать напоминания о просроченных продуктах и заканчивающихся запасах.</string>
+    <string name="notif_allow">Разрешить</string>
+    <string name="notif_later">Не сейчас</string>
+    <string name="scheme_more">Ещё</string>
+    <string name="scheme_less">Свернуть</string>
+    <string name="move_up">Выше</string>
+    <string name="move_down">Ниже</string>
+    <string name="sync_state_ok">Синхронизировано</string>
+    <string name="sync_state_syncing">Синхронизация…</string>
+    <string name="sync_state_offline">Нет сети</string>
+    <string name="sync_state_error">Ошибка синхронизации</string>
+    <string name="sync_state_local">Локальный режим</string>
 </resources>

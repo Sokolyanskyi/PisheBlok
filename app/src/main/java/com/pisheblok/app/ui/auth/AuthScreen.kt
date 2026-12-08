@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -49,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuthException
 import com.pisheblok.app.AppContainer
 import com.pisheblok.app.R
+import com.pisheblok.app.ui.components.EmojiGlyph
 import com.pisheblok.app.ui.theme.Blok
 import com.pisheblok.app.ui.theme.blokCardShadow
 import kotlinx.coroutines.launch
@@ -79,9 +83,32 @@ fun AuthScreen(container: AppContainer) {
         infoText = ""
     }
 
+    // Одна точка входа для кнопки и клавиатурного Done.
+    fun submit() {
+        errorText = ""
+        infoText = ""
+        if (!isLogin && password != password2) {
+            errorText = context.getString(R.string.auth_error_password_match)
+            return
+        }
+        loading = true
+        scope.launch {
+            val result = if (isLogin) {
+                container.auth.login(email, password)
+            } else {
+                container.auth.register(email, password)
+            }
+            result.fold(
+                onSuccess = { loading = false },
+                onFailure = { fail(it) },
+            )
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
+            .imePadding()
             .background(Blok.heroBrush()),
     ) {
         Column(
@@ -98,7 +125,7 @@ fun AuthScreen(container: AppContainer) {
                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("🥘", fontSize = 42.sp)
+                EmojiGlyph(emoji = "🍲", fontSize = 42.sp)
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -155,7 +182,10 @@ fun AuthScreen(container: AppContainer) {
                         onValueChange = { email = it; errorText = ""; infoText = "" },
                         label = { Text(stringResource(R.string.auth_email)) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -167,11 +197,16 @@ fun AuthScreen(container: AppContainer) {
                         label = { Text(stringResource(R.string.auth_password)) },
                         singleLine = true,
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = if (isLogin) ImeAction.Done else ImeAction.Next,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
                                 Icon(
                                     if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.cd_toggle_password),
                                 )
                             }
                         },
@@ -186,33 +221,27 @@ fun AuthScreen(container: AppContainer) {
                             onValueChange = { password2 = it; errorText = "" },
                             label = { Text(stringResource(R.string.auth_password_repeat)) },
                             singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { submit() }),
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }) {
+                                    Icon(
+                                        if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = stringResource(R.string.cd_toggle_password),
+                                    )
+                                }
+                            },
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     Button(
                         enabled = !loading && email.isNotBlank() && password.isNotBlank(),
-                        onClick = {
-                            errorText = ""
-                            infoText = ""
-                            if (!isLogin && password != password2) {
-                                errorText = context.getString(R.string.auth_error_password_match)
-                                return@Button
-                            }
-                            loading = true
-                            scope.launch {
-                                val result = if (isLogin) {
-                                    container.auth.login(email, password)
-                                } else {
-                                    container.auth.register(email, password)
-                                }
-                                result.fold(
-                                    onSuccess = { loading = false },
-                                    onFailure = { fail(it) },
-                                )
-                            }
-                        },
+                        onClick = { submit() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)

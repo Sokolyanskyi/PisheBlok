@@ -523,7 +523,7 @@ fun LocationCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp)
+                    .padding(Blok.Space.m14)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -535,14 +535,23 @@ fun LocationCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f),
                     )
                     if (lowCount > 0) {
-                        Spacer(Modifier.width(Blok.Space.s))
                         SmallChip(
                             pluralStringResource(R.plurals.low_inside, lowCount, lowCount),
                             MaterialTheme.colorScheme.errorContainer,
                             MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                    // Видимый вход в редактирование: long-press остаётся ускорением,
+                    // но не единственным путём (и доступен TalkBack).
+                    IconButton(onClick = onLongClick) {
+                        Icon(
+                            Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.edit),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -633,7 +642,7 @@ fun CompactAddButton(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .clip(Blok.pill)
             .pressScale(src)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
@@ -742,7 +751,7 @@ fun ItemRow(
                         "${formatQty(qty)} ${unit.label()}",
                         style = blokTabular(MaterialTheme.typography.titleMedium),
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (locationPath != null) {
                         Text(
@@ -1153,7 +1162,7 @@ fun EmojiPicker(
                 modifier = Modifier.clickable { onSelect(NO_ICON) },
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1174,7 +1183,7 @@ fun EmojiPicker(
                     modifier = Modifier.clickable { onSelect(emoji) },
                 ) {
                     Box(
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(48.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         EmojiArt(emoji, 24.sp)
@@ -1240,7 +1249,7 @@ fun EmptyState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Blok.Space.xxxl, vertical = Blok.Space.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Те же картинки, что на карточках: системный эмодзи ломал единый вид.
@@ -1251,12 +1260,14 @@ fun EmptyState(
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        if (subtitle.isNotBlank()) {
+            Spacer(Modifier.height(Blok.Space.s6))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

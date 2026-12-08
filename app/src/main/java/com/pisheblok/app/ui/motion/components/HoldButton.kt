@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,14 +30,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pisheblok.app.R
 import com.pisheblok.app.ui.motion.BlokMotion
 import com.pisheblok.app.ui.motion.LocalMotionEnabled
 import com.pisheblok.app.ui.motion.motionSpring
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * Hold Button — «удержи, чтобы подтвердить» (порт из Motion-KIT). ТОЛЬКО для
@@ -43,6 +53,10 @@ import kotlinx.coroutines.delay
  * Заливка бежит слева за 1,2 с, подпись инвертируется под заливкой;
  * ранний отпуск — дёрганье с отскоком заливки; полное удержание — onConfirm.
  * Заменяет диалоги подтверждения на всех необратимых действиях.
+ *
+ * Для TalkBack жест удержания недоступен, поэтому у кнопки есть обычное
+ * semantic-действие «нажать»: оно открывает диалог подтверждения, а прогресс
+ * удержания читается через stateDescription.
  */
 @Composable
 fun HoldButton(
@@ -56,6 +70,7 @@ fun HoldButton(
 ) {
     val motionOn = LocalMotionEnabled.current
     var holding by remember { mutableStateOf(false) }
+    var showFallback by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val shake = remember { Animatable(0f) }
     val recedeSpec = motionSpring<Float>(0.5f, 320f)
@@ -90,6 +105,9 @@ fun HoldButton(
 
     val containerColor = MaterialTheme.colorScheme.surfaceVariant
     val baseLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val hintIdle = stringResource(R.string.hold_hint)
+    val hintProgress = stringResource(R.string.hold_progress_fmt)
+    val confirmAction = stringResource(R.string.hold_confirm_action)
 
     Box(
         modifier
@@ -106,6 +124,18 @@ fun HoldButton(
                         }
                     },
                 )
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                stateDescription = if (progress.value > 0f) {
+                    hintProgress.format((progress.value * 100).roundToInt())
+                } else {
+                    hintIdle
+                }
+                onClick(label = confirmAction) {
+                    showFallback = true
+                    true
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -144,12 +174,35 @@ fun HoldButton(
             )
         }
     }
+
+    // Фолбэк для TalkBack/переключателя доступа: обычный диалог подтверждения.
+    if (showFallback) {
+        AlertDialog(
+            onDismissRequest = { showFallback = false },
+            title = { Text(label) },
+            text = { Text(stringResource(R.string.hold_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFallback = false
+                    onConfirm()
+                }) { Text(confirmAction) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFallback = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 }
 
 /**
  * Компактная hold-версия иконки-удаления для списков: круг заполняется
  * деструктивным цветом, иконка тонируется в инверсный; ранний отпуск —
- * дёрганье. Полное удержание — onConfirm (без диалога).
+ * дёрганье. Полное удержание — onConfirm.
+ *
+ * Как и [HoldButton], доступна без удержания: semantic-нажатие открывает
+ * диалог подтверждения, прогресс читается через stateDescription.
  */
 @Composable
 fun HoldIconButton(
@@ -157,12 +210,13 @@ fun HoldIconButton(
     contentDescription: String,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
-    diameter: Dp = 40.dp,
+    diameter: Dp = 48.dp,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     holdMs: Int = BlokMotion.HOLD_MS,
 ) {
     val motionOn = LocalMotionEnabled.current
     var holding by remember { mutableStateOf(false) }
+    var showFallback by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val shake = remember { Animatable(0f) }
     val recedeSpec = motionSpring<Float>(0.5f, 320f)
@@ -200,6 +254,9 @@ fun HoldIconButton(
     // Прогресс читается в композиции только этого маленького элемента.
     val p = progress.value
     val iconTint = lerp(tint, filledContentColor, p)
+    val hintIdle = stringResource(R.string.hold_hint)
+    val hintProgress = stringResource(R.string.hold_progress_fmt)
+    val confirmAction = stringResource(R.string.hold_confirm_action)
 
     Box(
         modifier
@@ -216,6 +273,18 @@ fun HoldIconButton(
                         }
                     },
                 )
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                stateDescription = if (progress.value > 0f) {
+                    hintProgress.format((progress.value * 100).roundToInt())
+                } else {
+                    hintIdle
+                }
+                onClick(label = confirmAction) {
+                    showFallback = true
+                    true
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -230,6 +299,25 @@ fun HoldIconButton(
             modifier = Modifier
                 .size(diameter / 2)
                 .graphicsLayer { translationX = shake.value },
+        )
+    }
+
+    if (showFallback) {
+        AlertDialog(
+            onDismissRequest = { showFallback = false },
+            title = { Text(contentDescription) },
+            text = { Text(stringResource(R.string.hold_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFallback = false
+                    onConfirm()
+                }) { Text(confirmAction) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFallback = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 }

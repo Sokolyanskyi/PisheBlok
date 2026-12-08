@@ -269,4 +269,28 @@
     <string name="item_from_base">From base (%1$d)</string>
     <string name="item_from_base_search">Search in base</string>
     <string name="item_from_base_empty">Nothing in the base yet</string>
+
+    <!-- Accessibility & UX polish -->
+    <string name="hold_hint">Hold to confirm, or double-tap to open the confirmation</string>
+    <string name="hold_progress_fmt">Holding: %1$d%%</string>
+    <string name="hold_confirm_action">Confirm</string>
+    <string name="hold_confirm_message">This action cannot be undone.</string>
+    <string name="cd_toggle_password">Show or hide password</string>
+    <string name="cd_flashlight_on">Turn on flashlight</string>
+    <string name="cd_flashlight_off">Turn off flashlight</string>
+    <string name="scan_permission_denied">Without camera access the scanner can’t read barcodes. You can still add items manually.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="notif_rationale_title">Reminders</string>
+    <string name="notif_rationale_text">Allow notifications to get reminders about expiring food and running-low stock.</string>
+    <string name="notif_allow">Allow</string>
+    <string name="notif_later">Not now</string>
+    <string name="scheme_more">More</string>
+    <string name="scheme_less">Less</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="sync_state_ok">Up to date</string>
+    <string name="sync_state_syncing">Syncing</string>
+    <string name="sync_state_offline">Offline</string>
+    <string name="sync_state_error">Sync error</string>
+    <string name="sync_state_local">Local mode</string>
 </resources>

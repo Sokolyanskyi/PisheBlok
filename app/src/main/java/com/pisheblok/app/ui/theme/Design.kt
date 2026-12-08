@@ -23,14 +23,25 @@ object Blok {
     val hero: Shape = RoundedCornerShape(32.dp)
     val pill: Shape = RoundedCornerShape(50)
 
-    /** Шкала отступов — вместо разрозненных inline-значений. */
+    /**
+     * Шкала отступов: от микро-шага типографики до клиренса под нижнюю
+     * навигацию. Значения между ступенями не используются.
+     */
     object Space {
         val xs = 4.dp
+        val s6 = 6.dp
         val s = 8.dp
+        val m10 = 10.dp
         val m = 12.dp
+        val m14 = 14.dp
         val l = 16.dp
         val xl = 20.dp
         val xxl = 24.dp
+        val xxxl = 32.dp
+        val huge = 48.dp
+
+        /** Нижний отступ контента под плавающей навигацией. */
+        val navClearance = 100.dp
     }
 
     /** Градиентная подложка авторизационного экрана / hero-блоков. */

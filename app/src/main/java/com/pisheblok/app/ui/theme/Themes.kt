@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import kotlin.math.pow
 
 /** Available color schemes; NEON is the default hand-crafted «lime on graphite» palette. */
 enum class ThemeScheme { NEON, TERRACOTTA, EMERALD, OCEAN, LAVANDER, STRAWBERRY, SKY, LIME, INDIGO, COFFEE, SLATE }
@@ -31,6 +32,23 @@ private fun Color.lerpTo(target: Color, fraction: Float): Color = Color(
     1f,
 )
 
+private fun Color.relativeLuminance(): Float {
+    fun channel(c: Float) = if (c <= 0.03928f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+    return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
+}
+
+/**
+ * Контентный цвет поверх заливки: белый или тёмный чернильный, смотря что
+ * даёт больший контраст по WCAG. Раньше onPrimary всегда был белым, и на
+ * светлых сидах (LIME) это давало ~4:1.
+ */
+private fun contentFor(background: Color): Color {
+    val lum = background.relativeLuminance()
+    val contrastWhite = 1.05f / (lum + 0.05f)
+    val contrastInk = (lum + 0.05f) / 0.05f
+    return if (contrastWhite >= contrastInk) White else Ink
+}
+
 private data class Seeds(val primary: Color, val secondary: Color, val tertiary: Color)
 
 private fun ThemeScheme.seeds(): Seeds = when (this) {
@@ -41,7 +59,8 @@ private fun ThemeScheme.seeds(): Seeds = when (this) {
     ThemeScheme.LAVANDER -> Seeds(Color(0xFF6A4FA3), Color(0xFF4E6455), Color(0xFFA35A6B))
     ThemeScheme.STRAWBERRY -> Seeds(Color(0xFFC2185B), Color(0xFF5B5E6B), Color(0xFF8D6A3F))
     ThemeScheme.SKY -> Seeds(Color(0xFF007C91), Color(0xFF4E5D6B), Color(0xFF7B5FA6))
-    ThemeScheme.LIME -> Seeds(Color(0xFF5B8C00), Color(0xFF2F6B4F), Color(0xFF8C6D1F))
+    // LIME: зелёный чуть глубже исходного #5B8C00 — белый текст на нём давал ~4.0:1, теперь ~5:1.
+    ThemeScheme.LIME -> Seeds(Color(0xFF4F7A00), Color(0xFF2F6B4F), Color(0xFF8C6D1F))
     ThemeScheme.INDIGO -> Seeds(Color(0xFF3F51B5), Color(0xFF33635C), Color(0xFF904890))
     ThemeScheme.COFFEE -> Seeds(Color(0xFF795548), Color(0xFF5D6B3F), Color(0xFFA6752F))
     ThemeScheme.SLATE -> Seeds(Color(0xFF455A64), Color(0xFF4E6455), Color(0xFF6B5B95))
@@ -50,15 +69,15 @@ private fun ThemeScheme.seeds(): Seeds = when (this) {
 /** Derives a light Material scheme from scheme seeds (harmonized neutrals). */
 private fun deriveLight(p: Color, s: Color, t: Color): ColorScheme = lightColorScheme(
     primary = p,
-    onPrimary = White,
+    onPrimary = contentFor(p),
     primaryContainer = p.lerpTo(CreamWhite, 0.82f),
     onPrimaryContainer = p.lerpTo(Ink, 0.72f),
     secondary = s,
-    onSecondary = White,
+    onSecondary = contentFor(s),
     secondaryContainer = s.lerpTo(CreamWhite, 0.80f),
     onSecondaryContainer = s.lerpTo(Ink, 0.68f),
     tertiary = t,
-    onTertiary = White,
+    onTertiary = contentFor(t),
     tertiaryContainer = t.lerpTo(CreamWhite, 0.80f),
     onTertiaryContainer = t.lerpTo(Ink, 0.68f),
     error = Color(0xFFBA1A1A),

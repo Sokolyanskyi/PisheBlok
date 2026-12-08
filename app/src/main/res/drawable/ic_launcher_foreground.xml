@@ -1,44 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Foreground адаптивной иконки PisheBlok.
-    Глиф целиком внутри safe-зоны (круг r≈33 от центра 54,54) —
-    на круглых/сквиркл-масках ничего не обрезается.
-    Лист рисуется ДО холодильника и выглядывает из-за верхнего правого угла.
+    Foreground адаптивной иконки ПищеБлок: премиальный двухдверный
+    холодильник, дверцы закрыты. Корпус 28x52 в safe-зоне 66dp
+    (круг r=33 от центра 54,54) — вокруг знака остаётся воздух.
+    Белый корпус с мягким градиентом, чёрные ручки; графитовый фон
+    с лаймовым ореолом живёт в ic_launcher_background.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- свежесть: лист выглядывает из-за холодильника -->
-    <path
-        android:fillColor="#FF74A83E"
-        android:pathData="M62,32 C61.5,26.5 65.5,24.5 69.5,26.5 C69,31 66.5,33.5 62,32 Z" />
+    <!-- верхняя дверца (морозилка) -->
+    <path android:pathData="M46,28 H62 A6,6 0 0 1 68,34 V43.6 A1.6,1.6 0 0 1 66.4,45.2 H41.6 A1.6,1.6 0 0 1 40,43.6 V34 A6,6 0 0 1 46,28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="40"
+                android:startY="28"
+                android:endX="68"
+                android:endY="80"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFE7EADB" />
+            </gradient>
+        </aapt:attr>
+    </path>
 
-    <!-- корпус холодильника, кремовый -->
-    <path
-        android:fillColor="#FFFFF8F2"
-        android:pathData="M46,31 H62 A9,9 0 0 1 71,40 V68 A9,9 0 0 1 62,77 H46 A9,9 0 0 1 37,68 V40 A9,9 0 0 1 46,31 Z" />
+    <!-- нижняя дверца -->
+    <path android:pathData="M41.6,46.8 H66.4 A1.6,1.6 0 0 1 68,48.4 V74 A6,6 0 0 1 62,80 H46 A6,6 0 0 1 40,74 V48.4 A1.6,1.6 0 0 1 41.6,46.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="40"
+                android:startY="28"
+                android:endX="68"
+                android:endY="80"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFE7EADB" />
+            </gradient>
+        </aapt:attr>
+    </path>
 
-    <!-- перегородка морозилки -->
+    <!-- чёрные ручки: короткая на морозилке, длинная на основной дверце -->
     <path
-        android:pathData="M40,49 H68"
-        android:strokeColor="#FFBF3F15"
-        android:strokeWidth="3"
+        android:pathData="M62.8,33 V39"
+        android:strokeColor="#FF14170D"
+        android:strokeWidth="1.6"
         android:strokeLineCap="round" />
-
-    <!-- ручка морозилки (горизонтальная) -->
     <path
-        android:pathData="M56,39 H62.5"
-        android:strokeColor="#FFBF3F15"
-        android:strokeWidth="3"
-        android:strokeLineCap="round" />
-
-    <!-- ручка холодильной камеры (вертикальная) -->
-    <path
-        android:pathData="M62.5,55 V68"
-        android:strokeColor="#FFBF3F15"
-        android:strokeWidth="3"
+        android:pathData="M62.8,51 V64"
+        android:strokeColor="#FF14170D"
+        android:strokeWidth="1.6"
         android:strokeLineCap="round" />
 </vector>

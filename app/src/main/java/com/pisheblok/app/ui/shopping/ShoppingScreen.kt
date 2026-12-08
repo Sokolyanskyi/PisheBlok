@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.AlertDialog
@@ -139,6 +141,10 @@ fun ShoppingScreen() {
     }
     val onEditEntry: (String) -> Unit = remember { { editEntryId.value = it } }
     val onDeleteEntry: (String) -> Unit = remember { { vm.deleteEntry(it) } }
+    // Перестановка без drag&drop: доступна из меню строки (TalkBack, клавиатура).
+    val onMoveEntry: (BuyUi, String?) -> Unit = remember(vm) { { entry, beforeId ->
+        vm.moveEntry(entry.id, entry.urgent, beforeId)
+    } }
 
     // Сообщение о том, куда легла покупка.
     val restockDoneFmt = stringResource(R.string.restock_done_fmt)
@@ -271,7 +277,7 @@ fun ShoppingScreen() {
                 start = Blok.Space.l,
                 end = Blok.Space.l,
                 top = Blok.Space.s,
-                bottom = 100.dp,
+                bottom = Blok.Space.navClearance,
             ),
             verticalArrangement = Arrangement.spacedBy(Blok.Space.s),
             modifier = Modifier
@@ -336,8 +342,8 @@ fun ShoppingScreen() {
                         HoldButton(
                             label = stringResource(R.string.clear_done),
                             onConfirm = { vm.clearDone() },
-                            height = 36.dp,
-                            modifier = Modifier.width(160.dp),
+                            height = 48.dp,
+                            modifier = Modifier.width(176.dp),
                         )
                     }
                     // Добавление в список — в шапке: FAB накрывал кнопки строк.
@@ -353,7 +359,7 @@ fun ShoppingScreen() {
             if (state.urgent.isEmpty() && state.later.isEmpty()) {
                 item(key = "buy_empty") {
                     EmptyState(
-                        emoji = "🛒",
+                        emoji = "🧺",
                         title = stringResource(R.string.empty_buy_title),
                         subtitle = stringResource(R.string.empty_buy_subtitle),
                     )
@@ -377,6 +383,7 @@ fun ShoppingScreen() {
                             onToggle = onToggleEntry,
                             onEdit = onEditEntry,
                             onDelete = onDeleteEntry,
+                            onMove = onMoveEntry,
                         )
                     }
                 }
@@ -398,6 +405,7 @@ fun ShoppingScreen() {
                             onToggle = onToggleEntry,
                             onEdit = onEditEntry,
                             onDelete = onDeleteEntry,
+                            onMove = onMoveEntry,
                         )
                     }
                 }
@@ -487,6 +495,7 @@ private fun BuySection(
     onToggle: (BuyUi, Boolean) -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onMove: (BuyUi, String?) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(true) }
     val chevronRotation by animateFloatAsState(
@@ -509,6 +518,7 @@ private fun BuySection(
                             else Color.Transparent
                         )
                         .clickable { expanded = !expanded }
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     Box(
@@ -546,7 +556,7 @@ private fun BuySection(
             },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                entries.forEach { entry ->
+                entries.forEachIndexed { index, entry ->
                     if (dropBeforeId == entry.id) InsertIndicator()
                     // key по id: remember-аниматоры принадлежат записи, а не слоту
                     // колонки — переезд айтема при отметке анимируется.
@@ -561,6 +571,11 @@ private fun BuySection(
                             onToggle = { checked -> onToggle(entry, checked) },
                             onEdit = { onEdit(entry.id) },
                             onDelete = { onDelete(entry.id) },
+                            // Вверх — перед соседом; вниз — перед через один (null = в конец).
+                            onMoveUp = if (index > 0) ({ onMove(entry, entries[index - 1].id) }) else null,
+                            onMoveDown = if (index < entries.lastIndex) {
+                                ({ onMove(entry, entries.getOrNull(index + 2)?.id) })
+                            } else null,
                         )
                     }
                 }
@@ -623,7 +638,7 @@ private fun DueRow(due: DueUi, onAdd: () -> Unit) {
                 Text(
                     stringResource(R.string.due_hint, due.intervalDays),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -687,7 +702,7 @@ private fun LowRow(item: ItemUi, onBuy: () -> Unit) {
                         "${formatQty(item.qty)} ${item.unit.label()}",
                         style = blokTabular(MaterialTheme.typography.titleMedium),
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     ExpiryBadge(item.expiry)
                 }
@@ -714,6 +729,8 @@ private fun BuyRow(
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     // Границы карточки — для расчёта точки вставки drag&drop; при уходе
     // из композиции (секция свернулась, запись удалена) — забираем из карты.
@@ -726,18 +743,16 @@ private fun BuyRow(
     val containerTarget = if (entry.done)
         lerp(MaterialTheme.colorScheme.surfaceContainerLow, Color.Black, 0.22f)
     else MaterialTheme.colorScheme.surfaceContainerLow
+    // Выполненное помечается line-through и приглушённым токеном, а не alpha:
+    // полупрозрачный текст проваливает контраст.
     val titleTarget = if (entry.done)
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f)
+        MaterialTheme.colorScheme.onSurfaceVariant
     else MaterialTheme.colorScheme.onSurface
-    val secondaryTarget = if (entry.done)
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    else MaterialTheme.colorScheme.onSurfaceVariant
+    val secondaryTarget = MaterialTheme.colorScheme.onSurfaceVariant
     val qtyTarget = if (entry.done)
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    else MaterialTheme.colorScheme.primary
-    val iconTarget = if (entry.done)
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-    else MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.onSurfaceVariant
+    else MaterialTheme.colorScheme.onSurface
+    val iconTarget = MaterialTheme.colorScheme.onSurfaceVariant
 
     val containerColor by animateColorAsState(
         targetValue = containerTarget,
@@ -868,6 +883,26 @@ private fun BuyRow(
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (onMoveUp != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.move_up)) },
+                            leadingIcon = { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onMoveUp()
+                            },
+                        )
+                    }
+                    if (onMoveDown != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.move_down)) },
+                            leadingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onMoveDown()
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.edit)) },
                         leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },

@@ -3,7 +3,7 @@ package com.pisheblok.app.ui.motion.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +35,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pisheblok.app.ui.motion.BlokMotion
 import com.pisheblok.app.ui.motion.motionColorSpring
@@ -176,7 +178,15 @@ private fun NavItem(
     Column(
         modifier
             .pressScale(src)
-            .clickable(interactionSource = src, indication = null, onClick = onSelect),
+            // selectable вместо clickable: TalkBack объявляет вкладку
+            // выбранной/невыбранной и знает роль «вкладка».
+            .selectable(
+                selected = selected,
+                interactionSource = src,
+                indication = null,
+                role = Role.Tab,
+                onClick = onSelect,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Зона иконки фиксированной высоты — индикатор совпадает с ней,
@@ -196,6 +206,9 @@ private fun NavItem(
             style = MaterialTheme.typography.labelMedium,
             color = labelTint,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            // Бар фиксированной высоты: длинная подпись обрезается, а не ломает его.
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

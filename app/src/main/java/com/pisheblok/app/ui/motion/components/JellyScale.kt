@@ -122,10 +122,11 @@ fun JellyScale(
     }
 
     Column(modifier.fillMaxWidth()) {
+    // Зона касания 48dp: сама шкала остаётся 34dp и центрируется внутри.
     Box(
         Modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(48.dp)
             .onSizeChanged { railW = it.width.toFloat() }
             .pointerInput(min, max, step) {
                 detectDragGestures(
@@ -141,6 +142,7 @@ fun JellyScale(
             Modifier
                 .fillMaxWidth()
                 .height(34.dp)
+                .align(androidx.compose.ui.Alignment.Center)
                 .drawBehind {
                     val y = size.height * 0.62f
                     drawLine(railColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 3.dp.toPx())
@@ -164,6 +166,7 @@ fun JellyScale(
             Modifier
                 .fillMaxWidth()
                 .height(34.dp)
+                .align(androidx.compose.ui.Alignment.Center)
                 .graphicsLayer {
                     if (gooEffect != null) renderEffect = gooEffect
                     val s = bubbleScale.value.coerceAtLeast(0.001f)

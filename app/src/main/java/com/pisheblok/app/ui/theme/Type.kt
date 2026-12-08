@@ -22,7 +22,12 @@ val BlokFontFamily: FontFamily = FontFamily(
     Font(R.font.montserrat_extrabold, FontWeight.ExtraBold),
 )
 
-/** Типографическая шкала: крупные стили — Montserrat, тело — дефолт. */
+/**
+ * Типографическая шкала: заголовки и цифры (display/headline/title) —
+ * Montserrat, длинный текст и плотные подписи (body/label) — системный
+ * шрифт: он лучше читается в мелких кеглях и держит метрики M3-компонентов.
+ * Это осознанный двухуровневый выбор, а не недоделка.
+ */
 val PisheBlokTypography: Typography = run {
     val base = Typography()
     base.copy(
@@ -38,6 +43,7 @@ val PisheBlokTypography: Typography = run {
             fontSize = 22.sp,
         ),
         titleMedium = base.titleMedium.copy(fontFamily = BlokFontFamily, fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontFamily = BlokFontFamily, fontWeight = FontWeight.SemiBold),
         bodyLarge = base.bodyLarge.copy(lineHeight = 22.sp),
         bodyMedium = base.bodyMedium.copy(lineHeight = 18.sp),
         labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),

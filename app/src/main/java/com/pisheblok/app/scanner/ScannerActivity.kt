@@ -2,6 +2,7 @@ package com.pisheblok.app.scanner
 
 import android.Manifest
 import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -38,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +58,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -79,6 +85,9 @@ import java.util.concurrent.Executors
 class ScannerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Сканер всегда на чёрном фоне: иконки статус-бара — светлые,
+        // независимо от системной темы.
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         val result = Intent()
         setContent {
             PisheBlokTheme {
@@ -105,11 +114,25 @@ private fun ScannerScreen(onResult: (String, String?) -> Unit, onClose: () -> Un
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        hasPermission = it
+    var denied by remember { mutableStateOf(false) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasPermission = granted
+        denied = !granted
     }
     LaunchedEffect(Unit) {
         if (!hasPermission) permLauncher.launch(Manifest.permission.CAMERA)
+    }
+    // После «Настроек» пользователь возвращается сюда: перечитываем разрешение.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Box(
@@ -132,15 +155,36 @@ private fun ScannerScreen(onResult: (String, String?) -> Unit, onClose: () -> Un
                     color = Color.White,
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if (denied) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.scan_permission_denied),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
                     Text(stringResource(R.string.ok))
+                }
+                if (denied) {
+                    TextButton(onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            )
+                        )
+                    }) {
+                        Text(stringResource(R.string.open_settings), color = Color.White)
+                    }
                 }
             }
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(8.dp),
         ) {
             IconButton(onClick = onClose) {
@@ -257,7 +301,9 @@ private fun CameraScanner(onBarcode: (String, String?) -> Unit) {
                 }) {
                     Icon(
                         if (torchOn) Icons.Rounded.FlashlightOff else Icons.Rounded.FlashlightOn,
-                        contentDescription = null,
+                        contentDescription = stringResource(
+                            if (torchOn) R.string.cd_flashlight_off else R.string.cd_flashlight_on
+                        ),
                         tint = Color.White,
                     )
                 }

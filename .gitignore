@@ -18,3 +18,7 @@ node_modules/
 
 # ZCode workspace metadata
 .zcode/
+
+# Ключ подписи
+keystore.properties
+keystore/

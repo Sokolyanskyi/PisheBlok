@@ -273,4 +273,28 @@
     <string name="item_from_base">З бази (%1$d)</string>
     <string name="item_from_base_search">Пошук у базі</string>
     <string name="item_from_base_empty">У базі поки порожньо</string>
+
+    <!-- Доступність і дрібне полірування -->
+    <string name="hold_hint">Утримайте для підтвердження або натисніть двічі для діалогу</string>
+    <string name="hold_progress_fmt">Утримання: %1$d%%</string>
+    <string name="hold_confirm_action">Підтвердити</string>
+    <string name="hold_confirm_message">Цю дію не можна скасувати.</string>
+    <string name="cd_toggle_password">Показати або приховати пароль</string>
+    <string name="cd_flashlight_on">Увімкнути ліхтарик</string>
+    <string name="cd_flashlight_off">Вимкнути ліхтарик</string>
+    <string name="scan_permission_denied">Без доступу до камери сканер не зможе прочитати штрихкод. Продукт можна додати вручну.</string>
+    <string name="open_settings">Відкрити налаштування</string>
+    <string name="notif_rationale_title">Нагадування</string>
+    <string name="notif_rationale_text">Дозвольте сповіщення, щоб отримувати нагадування про прострочені продукти та запаси, які закінчуються.</string>
+    <string name="notif_allow">Дозволити</string>
+    <string name="notif_later">Не зараз</string>
+    <string name="scheme_more">Ще</string>
+    <string name="scheme_less">Згорнути</string>
+    <string name="move_up">Вище</string>
+    <string name="move_down">Нижче</string>
+    <string name="sync_state_ok">Синхронізовано</string>
+    <string name="sync_state_syncing">Синхронізація…</string>
+    <string name="sync_state_offline">Немає мережі</string>
+    <string name="sync_state_error">Помилка синхронізації</string>
+    <string name="sync_state_local">Локальний режим</string>
 </resources>

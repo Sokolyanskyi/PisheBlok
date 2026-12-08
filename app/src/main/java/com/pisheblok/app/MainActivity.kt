@@ -6,7 +6,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.view.WindowCompat
 import com.pisheblok.app.ui.nav.RootApp
 import com.pisheblok.app.ui.theme.LocalSchemeState
 import com.pisheblok.app.ui.theme.LocalThemeMode
@@ -31,6 +33,15 @@ class MainActivity : AppCompatActivity() {
                     ThemeMode.SYSTEM -> isSystemInDarkTheme()
                     ThemeMode.LIGHT -> false
                     ThemeMode.DARK -> true
+                }
+                // Иконки системных баров следуют ФАКТИЧЕСКОЙ теме приложения,
+                // а не системной ночи: при «система тёмная + тема светлая»
+                // белые иконки сливались бы со светлым фоном.
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !darkTheme
+                        isAppearanceLightNavigationBars = !darkTheme
+                    }
                 }
                 PisheBlokTheme(scheme = scheme.value, darkTheme = darkTheme) {
                     RootApp()
