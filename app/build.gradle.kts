@@ -21,8 +21,8 @@ android {
         applicationId = "com.pisheblok.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 25
-        versionName = "1.6.2"
+        versionCode = 26
+        versionName = "1.6.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "ru", "uk")
     }

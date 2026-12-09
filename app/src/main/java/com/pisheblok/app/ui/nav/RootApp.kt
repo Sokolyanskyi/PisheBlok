@@ -1,13 +1,15 @@
 package com.pisheblok.app.ui.nav
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
@@ -76,18 +83,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.pisheblok.app.PisheBlokApp
 import com.pisheblok.app.R
 import com.pisheblok.app.auth.AuthState
@@ -107,6 +107,8 @@ import com.pisheblok.app.ui.theme.LocalSchemeState
 import com.pisheblok.app.ui.theme.ThemeScheme
 import com.pisheblok.app.ui.theme.previewColors
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 
 private object Routes {
     const val FOOD = "food"
@@ -116,13 +118,6 @@ private object Routes {
 }
 
 private data class MainTabSpec(val route: String, val icon: ImageVector, val labelRes: Int)
-
-/** Переключение на вкладку как через нижнюю навигацию: стек сохраняется. */
-private fun NavController.goToTab(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
-}
 
 private val mainTabs = listOf(
     MainTabSpec(Routes.FOOD, Icons.Rounded.LunchDining, R.string.tab_food),
@@ -164,7 +159,7 @@ fun RootApp() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun MainScaffold() {
     val container = LocalAppContainer.current
@@ -172,9 +167,38 @@ fun MainScaffold() {
     val syncStatus by container.sync.status.collectAsStateWithLifecycle()
     val motionOn = LocalMotionEnabled.current
 
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(pageCount = { mainTabs.size })
+    val shoppingIndex = mainTabs.indexOfFirst { it.route == Routes.SHOPPING }
+
+    // Соседнюю страницу докручиваем пружиной; далёкую ставим сразу —
+    // пролёт через все страницы выглядит мельтешением и стоит кадров.
+    val tabScroll: AnimationSpec<Float> = if (motionOn)
+        spring(dampingRatio = 0.85f, stiffness = 320f)
+    else snap()
+
+    val selectTab: (String) -> Unit = { route ->
+        val index = mainTabs.indexOfFirst { it.route == route }
+        if (index >= 0 && index != pagerState.currentPage) {
+            scope.launch {
+                if ((index - pagerState.currentPage).absoluteValue == 1) {
+                    pagerState.animateScrollToPage(index, animationSpec = tabScroll)
+                } else {
+                    pagerState.scrollToPage(index)
+                }
+            }
+        }
+    }
+
+    // Раньше «назад» разбирал стек навигации: с любой вкладки возвращает на первую.
+    BackHandler(enabled = pagerState.currentPage != 0) {
+        scope.launch { pagerState.animateScrollToPage(0, animationSpec = tabScroll) }
+    }
+
+    // Из LocationsScreen («перейти к покупкам») ведём пейджер, а не навигацию.
+    val goToShopping: () -> Unit = {
+        scope.launch { pagerState.animateScrollToPage(shoppingIndex, animationSpec = tabScroll) }
+    }
 
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
@@ -189,14 +213,14 @@ fun MainScaffold() {
     val notifPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) {}
-    LaunchedEffect(currentRoute) {
+    LaunchedEffect(pagerState.currentPage) {
         val canAsk = android.os.Build.VERSION.SDK_INT >= 33 &&
             !notifPrefs.getBoolean("notif_asked", false) &&
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context,
                 android.Manifest.permission.POST_NOTIFICATIONS,
             ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (currentRoute == Routes.SHOPPING && canAsk) {
+        if (mainTabs[pagerState.currentPage].route == Routes.SHOPPING && canAsk) {
             // Фиксируем факт вопроса сразу: отказ не должен всплывать снова.
             notifPrefs.edit().putBoolean("notif_asked", true).apply()
             showNotifRationale = true
@@ -219,16 +243,8 @@ fun MainScaffold() {
         bottomBar = {
             SpringPillNav(
                 tabs = mainTabs.map { PillTab(it.route, stringResource(it.labelRes), it.icon) },
-                selectedRoute = currentRoute,
-                onSelect = { tab ->
-                    if (currentRoute != tab.route) {
-                        navController.navigate(tab.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                },
+                selectedRoute = mainTabs[pagerState.currentPage].route,
+                onSelect = { tab -> selectTab(tab.route) },
             )
         },
     ) { padding ->
@@ -241,50 +257,46 @@ fun MainScaffold() {
                 LocalModeBanner()
             }
 
-            // Спецификации переходов: табы сменяются мягким влётом снизу
-            // (пружина 500/0.80) и коротким fade. Захвачены снаружи лямбд.
-            val fade = if (motionOn) tween<Float>(200) else snap<Float>()
-            val slide = if (motionOn) tween<IntOffset>(200) else snap<IntOffset>()
-            val rise = if (motionOn)
-                androidx.compose.animation.core.spring<IntOffset>(dampingRatio = 0.8f, stiffness = 500f)
-            else snap<IntOffset>()
-
-            NavHost(
-                navController = navController,
-                startDestination = Routes.FOOD,
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = {
-                    fadeIn(fade) + slideInVertically(rise) { it / 16 }
-                },
-                exitTransition = {
-                    fadeOut(fade) + slideOutVertically(slide) { -it / 14 }
-                },
-                popEnterTransition = {
-                    fadeIn(fade) + slideInVertically(slide) { -it / 14 }
-                },
-                popExitTransition = {
-                    fadeOut(fade) + slideOutVertically(rise) { it / 16 }
-                },
-            ) {
-                composable(Routes.FOOD) {
-                    LocationsScreen(
-                        section = Section.FOOD,
-                        title = stringResource(R.string.food_title),
-                        onGoShopping = { navController.goToTab(Routes.SHOPPING) },
-                    )
-                }
-                composable(Routes.SHOPPING) {
-                    ShoppingScreen()
-                }
-                composable(Routes.CHEM) {
-                    LocationsScreen(
-                        section = Section.CHEM,
-                        title = stringResource(R.string.chem_title),
-                        onGoShopping = { navController.goToTab(Routes.SHOPPING) },
-                    )
-                }
-                composable(Routes.CATALOG) {
-                    CatalogScreen()
+                key = { mainTabs[it].route },
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    // Один свайп — одна вкладка: без перескока через страницу.
+                    pagerSnapDistance = PagerSnapDistance.atMost(1),
+                ),
+            ) { page ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            if (motionOn) {
+                                // Лёгкая глубина: уходящая страница чуть гаснет,
+                                // приходящая проявляется. Читается в слое, без
+                                // рекомпозиции на кадр.
+                                val distance = (
+                                    (pagerState.currentPage - page) +
+                                        pagerState.currentPageOffsetFraction
+                                ).absoluteValue.coerceIn(0f, 1f)
+                                alpha = 1f - 0.12f * distance
+                            }
+                        },
+                ) {
+                    when (mainTabs[page].route) {
+                        Routes.FOOD -> LocationsScreen(
+                            section = Section.FOOD,
+                            title = stringResource(R.string.food_title),
+                            onGoShopping = goToShopping,
+                        )
+                        Routes.SHOPPING -> ShoppingScreen()
+                        Routes.CHEM -> LocationsScreen(
+                            section = Section.CHEM,
+                            title = stringResource(R.string.chem_title),
+                            onGoShopping = goToShopping,
+                        )
+                        Routes.CATALOG -> CatalogScreen()
+                    }
                 }
             }
         }
